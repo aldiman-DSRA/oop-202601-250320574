@@ -25,6 +25,13 @@ Salin setiap pertanyaan ambigu (nomor 1 sampai 7) ke sini dan jawab. Contoh:
 - Dampak ke kode: Kelas `id.ac.upb.asetpinjam.jadwal.JadwalPeminjaman` pada metode `bentrok(Peminjaman baru)` menggunakan kondisi: `baru.getMulai().isBefore(existing.getSelesai()) && baru.getSelesai().isAfter(existing.getMulai())`. Bila `baru.getMulai().isEqual(existing.getSelesai())` atau `baru.getSelesai().isEqual(existing.getMulai())`, hasilnya adalah `false`.
 - Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.BatasBentrokTest.selesaiSamaDenganMulai` dan `id.ac.upb.asetpinjam.mahasiswa.BatasBentrokTest.mulaiSamaDenganSelesaiPeminjamanSetelahnya`
 
+## A-07: status DIAJUKAN pada kuota dan status akhir pada jadwal
+- Pertanyaan: Apakah peminjaman berstatus DITOLAK atau DIBATALKAN masih menempati jadwal? Apakah DIAJUKAN dihitung dalam kuota laptop?
+- Keputusan: DITOLAK dan DIBATALKAN **tidak** menempati jadwal, sehingga rentang waktunya boleh dipakai pengajuan lain. DIAJUKAN **tidak** dihitung dalam kuota laptop, kuota hanya diisi oleh status DISETUJUI dan DIPINJAM. Pengajuan DIAJUKAN tetap menempati jadwal sampai disetujui atau ditolak.
+- Alasan: Status DITOLAK berarti pengajuan tidak pernah dilaksanakan, sedangkan DIBATALKAN berarti peminjaman sudah dihentikan sebelum dipakai. Mempertahankan keduanya dalam jadwal hanya akan menghalangi peminjam lain memakai aset yang sebenarnya kosong. Sebaliknya, DIAJUKAN masih merupakan permintaan aktif yang menunggu keputusan, jadi waktunya harus dikunci agar tidak muncul dua pengajuan bentrok; tetapi belum ada laptop yang benar-benar dipegang, sehingga tidak boleh menghabiskan kuota. Ini konsisten dengan aturan pasti yang membatasi kuota hanya pada status DISETUJUI dan DIPINJAM.
+- Dampak ke kode: `id.ac.upb.asetpinjam.jadwal.JadwalPeminjaman.bentrok(Peminjaman)` melewati peminjaman berstatus DITOLAK atau DIBATALKAN. `id.ac.upb.asetpinjam.jadwal.JadwalPeminjaman.ajukan(Peminjaman)` memeriksa bentrok lebih dulu, lalu menghitung laptop milik peminjam yang sama hanya pada status DISETUJUI atau DIPINJAM sebelum menambahkan data.
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.KeputusanKuotaJadwalTest.diajukanTidakDihitungDalamKuota`, `dipinjamMasihDihitungDalamKuota`, `dibatalkanMembebaskanKuota`, `ditolakTidakMenempatiJadwal`, `dibatalkanTidakMenempatiJadwal`, `diajukanMasihMenempatiJadwal`, dan `kuotaPenuhTidakMenambahJadwal`.
+
 ## Asumsi lain
 
 Tambahkan di sini keputusan lain yang Anda ambil: rumus denda progresif, perubahan skema database, format error API, dan seterusnya.
