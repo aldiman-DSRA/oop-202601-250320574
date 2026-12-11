@@ -8,12 +8,14 @@ import id.ac.upb.asetpinjam.config.Varian;
 import id.ac.upb.asetpinjam.jadwal.JadwalPeminjaman;
 import id.ac.upb.asetpinjam.model.Peminjaman;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 
 /**
  * Pengujian mahasiswa untuk keputusan batas waktu bentrok peminjaman.
  * Sesuai keputusan pada docs/asumsi.md (A-01), peminjaman yang selesai tepat saat
  * peminjaman lain dimulai pada aset yang sama (back-to-back) adalah TIDAK BENTROK.
  */
+@Tag("week10")
 class BatasBentrokTest {
 
     @Test
