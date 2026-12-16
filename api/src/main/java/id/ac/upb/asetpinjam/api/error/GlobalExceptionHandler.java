@@ -1,5 +1,14 @@
 package id.ac.upb.asetpinjam.api.error;
 
+import id.ac.upb.asetpinjam.api.aset.AsetSudahAdaException;
+import id.ac.upb.asetpinjam.api.aset.AsetTidakDitemukanException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
@@ -14,4 +23,32 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(AsetTidakDitemukanException.class)
+    public ResponseEntity<KesalahanApi> asetTidakDitemukan(AsetTidakDitemukanException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new KesalahanApi(HttpStatus.NOT_FOUND.value(), e.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(AsetSudahAdaException.class)
+    public ResponseEntity<KesalahanApi> asetSudahAda(AsetSudahAdaException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new KesalahanApi(HttpStatus.CONFLICT.value(), e.getMessage(), Map.of()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<KesalahanApi> tidakValid(MethodArgumentNotValidException e) {
+        Map<String, String> kesalahan = new LinkedHashMap<>();
+        for (FieldError error : e.getBindingResult().getFieldErrors()) {
+            kesalahan.put(error.getField(), error.getDefaultMessage());
+        }
+        return ResponseEntity.badRequest()
+                .body(new KesalahanApi(HttpStatus.BAD_REQUEST.value(), "Permintaan tidak valid", kesalahan));
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<KesalahanApi> argumenTidakValid(IllegalArgumentException e) {
+        return ResponseEntity.badRequest()
+                .body(new KesalahanApi(HttpStatus.BAD_REQUEST.value(), e.getMessage(), Map.of()));
+    }
 }
