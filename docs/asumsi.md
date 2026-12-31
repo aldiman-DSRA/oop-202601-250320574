@@ -1,4 +1,4 @@
-﻿# Asumsi dan Keputusan Desain
+# Asumsi dan Keputusan Desain
 
 Isi bagian ini sendiri. Satu entri per keputusan. Dinilai dari kejelasan alasan dan konsistensi dengan kode dan tes Anda,
 bukan dari jawaban "benar".

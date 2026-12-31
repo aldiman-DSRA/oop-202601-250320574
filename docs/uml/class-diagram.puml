@@ -1,4 +1,4 @@
-﻿@startuml class-diagram
+@startuml class-diagram
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 skinparam shadowing false

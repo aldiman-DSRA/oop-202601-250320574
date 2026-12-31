@@ -1,4 +1,4 @@
-﻿# Catatan Minggu 13: REST API Lanjutan dan Modern OOP
+# Catatan Minggu 13: REST API Lanjutan dan Modern OOP
 
 ## Yang saya kerjakan
 - Menambahkan validasi Jakarta Bean Validation pada `AsetRequest` (`@NotNull` untuk `jenis`, `@NotBlank` untuk `kode` dan `nama`) dan mengaktifkannya di controller dengan `@Valid` pada `@RequestBody`.

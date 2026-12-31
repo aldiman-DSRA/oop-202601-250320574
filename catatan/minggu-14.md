@@ -1,4 +1,4 @@
-﻿# Catatan Minggu 14: Integrasi Individu
+# Catatan Minggu 14: Integrasi Individu
 
 ## Yang saya kerjakan
 Saya mengganti penyimpanan aset API dari in-memory menjadi implementasi JDBC (`JdbcAsetRepository`) yang membungkus `AsetDAO`/`JdbcAsetDAO` dari modul core, lalu menonaktifkan `InMemoryAsetRepository` sebagai bean aktif. Saya menambah endpoint peminjaman (`/api/peminjaman`) untuk ajukan, setujui, pinjam, dan kembalikan dengan lapisan controller-service-repository/DAO, memakai `JadwalPeminjaman`, `PeminjamanDAO`, dan `AturanDenda`/`LayananDenda`. Saya juga menambah `Dockerfile` API, memperluas `docker-compose.yml` agar menjalankan db+api, memperbarui asumsi/UML/laporan, dan menambah tes asumsi mahasiswa.

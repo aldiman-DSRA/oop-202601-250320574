@@ -1,4 +1,4 @@
-﻿# Database lokal untuk minggu 11 dan seterusnya.
+# Database lokal untuk minggu 11 dan seterusnya.
 # Jalankan: docker compose up   (opsional: salin .env.example menjadi .env untuk override)
 services:
   db:

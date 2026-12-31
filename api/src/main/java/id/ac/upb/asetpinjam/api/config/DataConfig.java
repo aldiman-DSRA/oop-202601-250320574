@@ -1,4 +1,4 @@
-﻿package id.ac.upb.asetpinjam.api.config;
+package id.ac.upb.asetpinjam.api.config;
 
 import id.ac.upb.asetpinjam.dao.AsetDAO;
 import id.ac.upb.asetpinjam.dao.JdbcAsetDAO;

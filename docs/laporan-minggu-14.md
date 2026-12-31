@@ -1,4 +1,4 @@
-﻿# Laporan Minggu 14: Integrasi Individu
+# Laporan Minggu 14: Integrasi Individu
 
 1. **Tujuan dan ruang lingkup**: Mengintegrasikan API, service, DAO, dan PostgreSQL agar sistem Aset-Pinjam berjalan end-to-end. Lingkup: mengganti repository aset in-memory menjadi JDBC (via DAO core), menambah endpoint peminjaman (ajukan/setujui/pinjam/kembalikan), menyiapkan Dockerfile + docker-compose untuk menjalankan db dan api dari nol, memperbarui UML/asumsi, dan menambah tes asumsi.
 

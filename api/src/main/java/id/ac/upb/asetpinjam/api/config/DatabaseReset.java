@@ -1,4 +1,4 @@
-﻿package id.ac.upb.asetpinjam.api.config;
+package id.ac.upb.asetpinjam.api.config;
 
 import jakarta.annotation.PostConstruct;
 import java.sql.Connection;

@@ -1,4 +1,4 @@
-﻿# Catatan Minggu 12: REST API Dasar dengan Spring Boot
+# Catatan Minggu 12: REST API Dasar dengan Spring Boot
 
 ## Yang saya kerjakan
 Saya mengimplementasikan endpoint REST aset pada `AsetController` untuk POST, GET daftar, GET by kode, dan DELETE by kode sesuai kontrak HTTP. Logika aplikasi saya taruh di `AsetService`: memvalidasi kode duplikat, memetakan `AsetRequest` ke atribut `AsetFactory`, menyimpan/mengambil/menghapus melalui `AsetRepository`, dan melempar exception domain saat data tidak ada. Saya juga menambahkan handler di `GlobalExceptionHandler` agar `AsetTidakDitemukanException` menjadi 404 dan `AsetSudahAdaException` menjadi 409 dengan bentuk `KesalahanApi`.
