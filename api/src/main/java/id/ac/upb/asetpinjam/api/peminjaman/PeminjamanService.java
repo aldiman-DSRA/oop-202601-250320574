@@ -1,4 +1,4 @@
-package id.ac.upb.asetpinjam.api.peminjaman;
+﻿package id.ac.upb.asetpinjam.api.peminjaman;
 
 import id.ac.upb.asetpinjam.api.aset.AsetRepository;
 import id.ac.upb.asetpinjam.api.aset.AsetTidakDitemukanException;
@@ -52,8 +52,8 @@ public class PeminjamanService {
         // FR-3: batas durasi ruang (varian)
         if (aset.getJenis() == JenisAset.RUANG) {
             long jam = java.time.Duration.between(req.mulai(), req.selesai()).toHours();
-            if (java.time.Duration.between(req.mulai(), req.selesai()).toMinutes() > (long) Varian.aktif().batasDurasiRuang * 60) {
-                throw new IllegalArgumentException("Durasi peminjaman ruang melebihi batas " + Varian.aktif().batasDurasiRuang + " jam");
+            if (java.time.Duration.between(req.mulai(), req.selesai()).toMinutes() > (long) Varian.aktif().batasDurasiJam * 60) {
+                throw new IllegalArgumentException("Durasi peminjaman ruang melebihi batas " + Varian.aktif().batasDurasiJam + " jam");
             }
         }
 
