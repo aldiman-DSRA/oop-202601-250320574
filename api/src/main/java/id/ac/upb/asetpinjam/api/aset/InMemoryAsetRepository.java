@@ -9,7 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Repository;
 
 /** DISEDIAKAN dosen. Penyimpanan di memori agar minggu 12-13 tidak butuh database. */
-@Repository
+// @Repository (dinonaktifkan minggu 14, diganti JdbcAsetRepository)
 public class InMemoryAsetRepository implements AsetRepository {
 
     private final Map<String, Aset> data = new ConcurrentHashMap<>();

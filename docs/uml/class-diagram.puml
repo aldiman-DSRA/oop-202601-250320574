@@ -1,4 +1,4 @@
-@startuml class-diagram
+﻿@startuml class-diagram
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 skinparam shadowing false
@@ -229,4 +229,32 @@ LayananDenda "1" o-- "1" AturanDenda : aturan
 AturanDenda ..> Aset : uses
 Aset ..> Varian : dendaPerHari
 
+
+package "id.ac.upb.asetpinjam.api.aset" {
+    interface AsetRepository
+    class JdbcAsetRepository
+    class AsetService
+    class AsetController
+}
+
+package "id.ac.upb.asetpinjam.api.peminjaman" {
+    class JdbcPeminjamanRepository
+    class PeminjamanService
+    class PeminjamanController
+}
+
+package "id.ac.upb.asetpinjam.api.config" {
+    class DataConfig
+}
+
+JdbcAsetRepository ..|> AsetRepository
+JdbcAsetRepository --> AsetDAO
+AsetService --> AsetRepository
+AsetController --> AsetService
+PeminjamanService --> JdbcPeminjamanRepository
+PeminjamanService --> AsetRepository
+PeminjamanService --> AsetDAO
+PeminjamanService --> AturanDenda
+PeminjamanController --> PeminjamanService
+JdbcPeminjamanRepository --> PeminjamanDAO
 @enduml

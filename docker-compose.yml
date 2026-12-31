@@ -1,14 +1,33 @@
-# Database lokal untuk minggu 11 dan seterusnya.
-# Jalankan: docker compose up -d   (membaca nilai dari file .env)
+﻿# Database lokal untuk minggu 11 dan seterusnya.
+# Jalankan: docker compose up   (opsional: salin .env.example menjadi .env untuk override)
 services:
   db:
     image: postgres:16
     environment:
-      POSTGRES_DB: asetpinjam
+      POSTGRES_DB: ${DB_NAME:-asetpinjam}
       POSTGRES_USER: ${DB_USER:-asetpinjam}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?isi DB_PASSWORD di file .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-asetpinjam}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./sql/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-asetpinjam} -d ${DB_NAME:-asetpinjam}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-asetpinjam}
+      DB_USER: ${DB_USER:-asetpinjam}
+      DB_PASSWORD: ${DB_PASSWORD:-asetpinjam}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy

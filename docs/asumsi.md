@@ -1,4 +1,4 @@
-# Asumsi dan Keputusan Desain
+﻿# Asumsi dan Keputusan Desain
 
 Isi bagian ini sendiri. Satu entri per keputusan. Dinilai dari kejelasan alasan dan konsistensi dengan kode dan tes Anda,
 bukan dari jawaban "benar".
@@ -25,6 +25,41 @@ Salin setiap pertanyaan ambigu (nomor 1 sampai 7) ke sini dan jawab. Contoh:
 - Dampak ke kode: Kelas `id.ac.upb.asetpinjam.jadwal.JadwalPeminjaman` pada metode `bentrok(Peminjaman baru)` menggunakan kondisi: `baru.getMulai().isBefore(existing.getSelesai()) && baru.getSelesai().isAfter(existing.getMulai())`. Bila `baru.getMulai().isEqual(existing.getSelesai())` atau `baru.getSelesai().isEqual(existing.getMulai())`, hasilnya adalah `false`.
 - Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.BatasBentrokTest.selesaiSamaDenganMulai` dan `id.ac.upb.asetpinjam.mahasiswa.BatasBentrokTest.mulaiSamaDenganSelesaiPeminjamanSetelahnya`
 
+## A-02: perhitungan keterlambatan 1 menit / 25 jam
+- Pertanyaan: Bagaimana denda dihitung bila terlambat 1 menit atau 25 jam? (Sistem hanya mengenal hari bulat pada `hitungDenda`.)
+- Keputusan: Keterlambatan dibulatkan ke **hari kalender terlambat** dengan aturan: jika waktu kembali masih <= waktu selesai maka 0 hari; jika lewat waktu selesai tetapi masih pada hari kalender yang sama maka dihitung 1 hari; jika melewati hari kalender maka dihitung selisih hari kalender (`ChronoUnit.DAYS` antara tanggal selesai dan tanggal kembali), minimal 1 hari saat sudah lewat waktu selesai.
+- Alasan: Sistem denda menerima input hari bulat (`hitungDenda(int hariTerlambat)`), sehingga keterlambatan parsial harus dipetakan ke hari. Menghitung 1 menit terlambat sebagai 1 hari menjaga disinsentif keterlambatan dan mudah dijelaskan; 25 jam berarti sudah melewati 1 hari kalender penuh sehingga dihitung 1 hari (atau lebih sesuai tanggal kalender). Keputusan ini deterministik dan tidak tergantung jam kerja.
+- Dampak ke kode: `id.ac.upb.asetpinjam.api.peminjaman.PeminjamanService.hitungHariTerlambat(LocalDateTime selesai, LocalDateTime waktuKembali)` dipakai saat endpoint `kembalikan`.
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.KeterlambatanDendaTest.terlambatSatuMenitDihitungSatuHari`, `terlambat25JamDihitungSatuHari`, `tepatWaktuTidakDenda`
+
+## A-03: peminjam meminjam aset yang sama dua kali pada hari yang sama
+- Pertanyaan: Bolehkah satu peminjam meminjam aset yang sama dua kali pada hari yang sama?
+- Keputusan: **Boleh, asalkan rentang waktunya tidak bentrok**. Sistem tidak menambah larangan khusus "hari yang sama"; yang berlaku adalah aturan bentrok jadwal pada aset yang sama (A-01) dan validasi waktu selesai > mulai.
+- Alasan: Larangan berbasis "hari yang sama" bersifat ambigu untuk peminjaman lintas jam. Aturan bentrok yang sudah ada sudah cukup mencegah konflik nyata (dua pemakaian tumpang tindih). Dengan demikian peminjam bisa meminjam aset sama pada pagi dan sore hari jika ada jeda dan tidak bentrok.
+- Dampak ke kode: Tidak ada pengecekan khusus hari-sama di `JadwalPeminjaman.ajukan(...)` maupun `PeminjamanService.ajukan(...)`; validasi mengandalkan `bentrok(...)`.
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.AsumsiPeminjamanTest.asetSamaHariYangSamaBolehJikaTidakBentrok`, `asetSamaHariYangSamaDitolakJikaBentrok`
+
+## A-04: kondisi aset lebih buruk saat kembali tanpa saksi
+- Pertanyaan: Siapa menanggung biaya bila kondisi aset saat kembali lebih buruk dan tidak ada saksi?
+- Keputusan: Pada sistem ini **status/kondisi aset tidak otomatis diubah saat pengembalian** dan tidak ada biaya kerusakan otomatis; pengembalian hanya mencatat status peminjaman menjadi `DIKEMBALIKAN` (atau via `TERLAMBAT`) dan mengembalikan status aset menjadi `TERSEDIA`. Sengketa kerusakan tanpa saksi dicatat sebagai proses manual di luar sistem (tidak dibebankan otomatis).
+- Alasan: Model domain saat ini belum memiliki entitas bukti serah-terima, foto, berita acara, atau biaya kerusakan. Membebankan biaya otomatis tanpa bukti berisiko tidak adil. Keputusan paling aman adalah tidak mengubah kondisi otomatis dan menyerahkan penanganan ke petugas/admin secara manual.
+- Dampak ke kode: `PeminjamanService.kembalikan(...)` hanya mengubah status peminjaman dan mengembalikan status aset ke `TERSEDIA`; tidak memodifikasi `kondisi`. Endpoint tidak menerima parameter kondisi/biaya kerusakan.
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.AsumsiPeminjamanTest.kembalikanTidakMengubahKondisiAset`
+
+## A-05: pengajuan disetujui lalu aset rusak sebelum serah terima
+- Pertanyaan: Apa yang terjadi pada pengajuan yang sudah disetujui bila aset dinyatakan rusak sebelum serah terima?
+- Keputusan: Pengajuan yang sudah `DISETUJUI` **harus dibatalkan** (transisi `DISETUJUI -> DIBATALKAN`) sebelum/dan tidak boleh dipinjamkan. Jika aset sudah ditandai rusak (`kondisi = RUSAK_BERAT` atau status tidak tersedia), pengajuan baru ditolak oleh pemeriksaan `bisaDipinjam()`.
+- Alasan: Aturan pasti menyatakan aset boleh dipinjam hanya jika status TERSEDIA dan kondisi bukan RUSAK_BERAT. Untuk peminjaman yang telanjur disetujui, pembatalan adalah transisi sah menurut state machine dan mencegah serah terima aset bermasalah.
+- Dampak ke kode: `Peminjaman.ubahStatus(...)` mengizinkan `DISETUJUI -> DIBATALKAN`. `PeminjamanService.ajukan(...)` menolak aset yang `!aset.bisaDipinjam()`. (Pembatalan endpoint tidak ditambah; keputusan dicatat dan dibuktikan lewat model/service rule.)
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.AsumsiPeminjamanTest.pengajuanDisetujuiDapatDibatalkanSaatAsetRusak`, `asetRusakBeratTidakBisaDiajukan`
+
+## A-06: pembatalan mendadak dan DIAJUKAN langsung DIBATALKAN
+- Pertanyaan: Apakah pembatalan mendadak (kurang dari 1 jam sebelum mulai) dikenai sanksi? Bolehkah DIAJUKAN langsung DIBATALKAN?
+- Keputusan: Sistem **tidak mengenakan sanksi otomatis** untuk pembatalan mendadak. Selain itu, `DIAJUKAN` **tidak bisa langsung** menjadi `DIBATALKAN` karena transisi sah dari `DIAJUKAN` hanya ke `DISETUJUI` atau `DITOLAK`; pembatalan hanya sah setelah `DISETUJUI`.
+- Alasan: Aturan pasti state machine sudah eksplisit dan tidak memuat transisi `DIAJUKAN -> DIBATALKAN`. Menambah sanksi otomatis butuh kebijakan kampus dan data tambahan; untuk menjaga konsistensi, sistem hanya menegakkan state machine yang ada.
+- Dampak ke kode: `Peminjaman.ubahStatus(...)` (state machine) menolak `DIAJUKAN -> DIBATALKAN` dengan `StatusTidakSahException`. Tidak ada perhitungan sanksi pembatalan di service.
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.AsumsiPeminjamanTest.diajukanTidakBisaLangsungDibatalkan`, `disetujuiBisaDibatalkanMeskiMendadakTanpaSanksiOtomatis`
+
 ## A-07: status DIAJUKAN pada kuota dan status akhir pada jadwal
 - Pertanyaan: Apakah peminjaman berstatus DITOLAK atau DIBATALKAN masih menempati jadwal? Apakah DIAJUKAN dihitung dalam kuota laptop?
 - Keputusan: DITOLAK dan DIBATALKAN **tidak** menempati jadwal, sehingga rentang waktunya boleh dipakai pengajuan lain. DIAJUKAN **tidak** dihitung dalam kuota laptop, kuota hanya diisi oleh status DISETUJUI dan DIPINJAM. Pengajuan DIAJUKAN tetap menempati jadwal sampai disetujui atau ditolak.
@@ -50,3 +85,11 @@ Tambahkan di sini keputusan lain yang Anda ambil: rumus denda progresif, perubah
   4. Pada hari ke-30 nilainya dipastikan lebih mahal daripada DendaFlat.
 - Dampak ke kode: Kelas `id.ac.upb.asetpinjam.denda.DendaProgresif` pada method `hitung(Aset aset, int hariTerlambat)`.
 - Tes yang membuktikan: `id.ac.upb.asetpinjam.Minggu05AbstraksiTest.dendaProgresifMemenuhiSyaratMinimal`
+
+## A-09: Integrasi API peminjaman, batas durasi, dan penyimpanan
+- Pertanyaan: Bagaimana bentuk endpoint peminjaman, batas durasi (FR-3), dan cara integrasi DAO/JDBC di API tanpa melanggar kontrak?
+- Keputusan: Endpoint peminjaman ditambahkan di `/api/peminjaman` dengan operasi `POST /api/peminjaman` (ajukan), `GET /api/peminjaman/{id}` (lihat), `POST /api/peminjaman/{id}/setujui`, `POST /api/peminjaman/{id}/pinjam`, `POST /api/peminjaman/{id}/kembalikan`. Batas durasi ruang (FR-3) ditegakkan saat ajukan: durasi ruang tidak boleh melebihi `Varian.aktif().batasDurasiRuang` jam. Repository API JDBC (`JdbcAsetRepository`) membungkus `AsetDAO` core; service peminjaman memakai `PeminjamanDAO`/repository JDBC + `JadwalPeminjaman` + `AturanDenda`.
+- Alasan: Path berbasis resource sederhana dan konsisten dengan gaya `/api/aset`. POST untuk transisi aksi memudahkan karena transisi bukan sekadar update field bebas. Ini menjaga controller tetap tipis.
+- Dampak ke kode: Paket `id.ac.upb.asetpinjam.api.peminjaman.*`, `DataConfig`, `JdbcAsetRepository`, `GlobalExceptionHandler`, `docker-compose.yml`, `api/Dockerfile`.
+- Tes yang membuktikan: Tes API existing tetap hijau (`Minggu12AsetApiTest`, `Minggu13LanjutanApiTest`) dan verifikasi manual endpoint peminjaman saat `docker compose up`.
+
