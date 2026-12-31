@@ -1,6 +1,7 @@
 package id.ac.upb.asetpinjam.api.aset;
 
 import java.util.List;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,7 +31,7 @@ public class AsetController {
     }
 
     @PostMapping
-    public ResponseEntity<AsetResponse> buat(@RequestBody AsetRequest permintaan) {
+    public ResponseEntity<AsetResponse> buat(@Valid @RequestBody AsetRequest permintaan) {
         AsetResponse dibuat = service.buat(permintaan);
         return ResponseEntity.status(HttpStatus.CREATED).body(dibuat);
     }
