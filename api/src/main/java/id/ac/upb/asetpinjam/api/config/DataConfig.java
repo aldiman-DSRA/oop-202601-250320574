@@ -18,6 +18,12 @@ import org.springframework.core.env.Environment;
 @Configuration
 public class DataConfig {
 
+    /** True bila DB_URL tersedia lewat properti Spring atau environment variable. */
+    public static boolean dbTersedia(Environment env) {
+        return firstNonBlank(env.getProperty("DB_URL"), System.getenv("DB_URL"),
+                env.getProperty("app.db.url")) != null;
+    }
+
     @Bean
     public Supplier<Connection> koneksiSupplier(Environment env) {
         return () -> {

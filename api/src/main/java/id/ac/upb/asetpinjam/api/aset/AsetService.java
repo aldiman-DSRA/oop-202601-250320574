@@ -1,5 +1,6 @@
 package id.ac.upb.asetpinjam.api.aset;
 
+import id.ac.upb.asetpinjam.api.common.Halaman;
 import id.ac.upb.asetpinjam.factory.AsetFactory;
 import id.ac.upb.asetpinjam.model.Aset;
 import id.ac.upb.asetpinjam.model.JenisAset;
@@ -46,6 +47,11 @@ public class AsetService {
     /** TODO minggu 12. */
     public List<AsetResponse> semua() {
         return repository.semua().stream().map(AsetResponse::dari).toList();
+    }
+
+    /** Minggu 13: pembungkus generik Halaman<T> dipakai untuk hasil daftar berhalaman. */
+    public Halaman<AsetResponse> semuaHalaman(int halaman, int ukuran) {
+        return Halaman.dari(semua(), halaman, ukuran);
     }
 
     /** TODO minggu 12: tidak ketemu melempar AsetTidakDitemukanException. */

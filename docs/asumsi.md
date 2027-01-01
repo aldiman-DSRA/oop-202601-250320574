@@ -93,3 +93,10 @@ Tambahkan di sini keputusan lain yang Anda ambil: rumus denda progresif, perubah
 - Dampak ke kode: Paket `id.ac.upb.asetpinjam.api.peminjaman.*`, `DataConfig`, `JdbcAsetRepository`, `GlobalExceptionHandler`, `docker-compose.yml`, `api/Dockerfile`.
 - Tes yang membuktikan: Tes API existing tetap hijau (`Minggu12AsetApiTest`, `Minggu13LanjutanApiTest`) dan verifikasi manual endpoint peminjaman saat `docker compose up`.
 
+## A-10: validasi atribut yang bergantung pada jenis di AsetRequest
+- Pertanyaan: Anotasi validasi Jakarta mana yang dipakai untuk atribut yang bergantung pada jenis (`kapasitas`, `spesifikasi`, `nomorInventaris`, `laboratorium`, `tingkatRisiko`)?
+- Keputusan: **Tidak ada anotasi `@NotNull`/`@NotBlank` pada field kondisional** di `AsetRequest`. Hanya `jenis` (`@NotNull`), `kode` dan `nama` (`@NotBlank`) yang divalidasi di level request dengan Bean Validation. Atribut per-jenis divalidasi oleh `AsetFactory.buat(...)` dan model domain, yang melempar `IllegalArgumentException`.
+- Alasan: Kewajiban atribut berubah sesuai nilai `jenis` (mis. `kapasitas` hanya wajib untuk `RUANG`, `spesifikasi` + `nomorInventaris` hanya untuk `LAPTOP`). Memberi `@NotNull` pada field tersebut akan menolak jenis lain. Menyerahkan aturan kondisional ke factory menjaga satu sumber kebenaran dengan aturan domain (mis. kapasitas negatif) dan memetakan pelanggarannya ke HTTP 400 berbentuk `KesalahanApi` dengan `pesan`, bukan `kesalahan` per field.
+- Dampak ke kode: `id.ac.upb.asetpinjam.api.aset.AsetRequest` (anotasi statis), `AsetService.atributDari(...)` (pemetaan per jenis), `AsetFactory.buat(...)` (validasi domain), dan `GlobalExceptionHandler.argumenTidakValid(...)` (400 + `pesan`). Selain itu `GlobalExceptionHandler.jsonTidakTerbaca(...)` memetakan nilai enum `jenis` yang tidak dikenal ke 400 + `kesalahan.jenis`.
+- Tes yang membuktikan: `Minggu13LanjutanApiTest.kodeKosongDitolakDenganPesanPerField`, `jenisKosongDitolakDenganPesanPerField`, `aturanDomainYangDilanggarMenjadi400`, `Minggu13PerbaikanApiTest.jenisEnumTidakDikenalDipetakanKeKesalahanPerField`, dan `GlobalExceptionHandlerTest`.
+

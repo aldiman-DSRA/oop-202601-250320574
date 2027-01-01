@@ -11,6 +11,9 @@ import java.util.List;
 public record Halaman<T>(List<T> items, int halaman, int ukuran, long total) {
 
     public Halaman {
+        if (items == null) {
+            throw new IllegalArgumentException("Items tidak boleh null");
+        }
         items = List.copyOf(items);
         if (halaman < 0) {
             throw new IllegalArgumentException("Halaman tidak boleh negatif");
@@ -24,17 +27,21 @@ public record Halaman<T>(List<T> items, int halaman, int ukuran, long total) {
     }
 
     public static <T> Halaman<T> dari(List<T> semua, int halaman, int ukuran) {
+        if (semua == null) {
+            throw new IllegalArgumentException("Daftar tidak boleh null");
+        }
         if (halaman < 0) {
             throw new IllegalArgumentException("Halaman tidak boleh negatif");
         }
         if (ukuran <= 0) {
             throw new IllegalArgumentException("Ukuran harus lebih dari 0");
         }
-        int awal = halaman * ukuran;
+        long awal = (long) halaman * ukuran;
         if (awal >= semua.size()) {
             return new Halaman<>(List.of(), halaman, ukuran, semua.size());
         }
-        int akhir = Math.min(awal + ukuran, semua.size());
-        return new Halaman<>(semua.subList(awal, akhir), halaman, ukuran, semua.size());
+        int mulai = (int) awal;
+        int akhir = (int) Math.min(awal + ukuran, semua.size());
+        return new Halaman<>(semua.subList(mulai, akhir), halaman, ukuran, semua.size());
     }
 }
