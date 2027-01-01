@@ -20,7 +20,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @Tag("week13")
 @SpringBootTest
 @AutoConfigureMockMvc
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+// Konteks baru dibuat SEBELUM tiap tes agar DatabaseReset/in-memory selalu bersih,
+// terlepas dari urutan eksekusi kelas tes di CI (AFTER_EACH tidak membersihkan tes pertama).
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 class Minggu13PerbaikanApiTest {
 
     @Autowired
