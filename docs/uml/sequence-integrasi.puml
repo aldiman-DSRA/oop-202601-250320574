@@ -1,0 +1,61 @@
+@startuml sequence-integrasi
+skinparam responseMessageBelowArrow true
+skinparam shadowing false
+skinparam monochrome false
+autonumber
+
+actor "Klien HTTP" as klien
+participant "PeminjamanController" as ctrl
+participant "PeminjamanService" as svc
+participant "AsetRepository" as repoAset
+participant "JdbcPeminjamanRepository" as repoPinjam
+participant "JadwalPeminjaman" as jadwal
+participant "JdbcPeminjamanDAO / JdbcAsetDAO" as dao
+database "PostgreSQL" as db
+
+klien -> ctrl : POST /api/peminjaman (PeminjamanAjukanRequest)
+activate ctrl
+ctrl -> svc : ajukan(req)
+activate svc
+
+svc -> repoAset : cariByKode(req.kodeAset)
+activate repoAset
+repoAset -> dao : AsetDAO.cariByKode
+dao -> db : SELECT aset
+db --> dao : aset
+dao --> repoAset : Optional<Aset>
+repoAset --> svc : aset
+deactivate repoAset
+
+svc -> svc : aset.bisaDipinjam()\ncek durasi ruang (Varian.batasDurasiJam)
+
+svc -> repoPinjam : aktifUntukAset(kodeAset)
+activate repoPinjam
+repoPinjam -> dao : JdbcPeminjamanDAO.aktifUntukAset
+dao -> db : SELECT peminjaman aktif
+db --> dao : daftar
+dao --> repoPinjam : List<Peminjaman>
+repoPinjam --> svc : daftar
+deactivate repoPinjam
+
+svc -> jadwal : bentrok(baru)
+activate jadwal
+jadwal --> svc : true / false
+deactivate jadwal
+
+alt bentrok, kuota penuh, atau aset tidak tersedia
+    svc --> ctrl : throw PeminjamanBentrokException / KuotaHabisException / IllegalArgumentException
+    ctrl -> klien : 409 / 400 + KesalahanApi {status, pesan}
+else valid
+    svc -> repoPinjam : simpanPeminjamJikaBaru + simpan(baru)
+    repoPinjam -> dao : JdbcPeminjamanDAO.simpanPeminjamJikaBaru / simpan
+    dao -> db : INSERT peminjam / peminjaman
+    db --> dao : OK
+    dao --> repoPinjam : void
+    repoPinjam --> svc : void
+    svc --> ctrl : PeminjamanResponse (DIAJUKAN)
+    ctrl -> klien : 201 + PeminjamanResponse
+end
+deactivate svc
+deactivate ctrl
+@enduml

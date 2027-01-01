@@ -1,0 +1,50 @@
+sequenceDiagram
+    autonumber
+    actor K as Klien HTTP
+    participant C as PeminjamanController
+    participant S as PeminjamanService
+    participant RA as AsetRepository
+    participant RP as JdbcPeminjamanRepository
+    participant J as JadwalPeminjaman
+    participant D as JdbcPeminjamanDAO / JdbcAsetDAO
+    participant DB as PostgreSQL
+
+    K->>C: POST /api/peminjaman (PeminjamanAjukanRequest)
+    activate C
+    C->>S: ajukan(req)
+    activate S
+
+    S->>RA: cariByKode(req.kodeAset)
+    RA->>D: AsetDAO.cariByKode
+    D->>DB: SELECT aset
+    DB-->>D: aset
+    D-->>RA: Optional<Aset>
+    RA-->>S: aset
+
+    S->>S: aset.bisaDipinjam() + cek batasDurasiJam (Varian)
+
+    S->>RP: aktifUntukAset(kodeAset)
+    RP->>D: JdbcPeminjamanDAO.aktifUntukAset
+    D->>DB: SELECT peminjaman aktif
+    DB-->>D: daftar
+    D-->>RP: List<Peminjaman>
+    RP-->>S: daftar
+
+    S->>J: bentrok(baru)
+    J-->>S: true / false
+
+    alt bentrok, kuota penuh, atau aset tidak tersedia
+        S-->>C: throw PeminjamanBentrokException / KuotaHabisException / IllegalArgumentException
+        C-->>K: 409 / 400 + KesalahanApi {status, pesan}
+    else valid
+        S->>RP: simpanPeminjamJikaBaru + simpan(baru)
+        RP->>D: JdbcPeminjamanDAO.simpanPeminjamJikaBaru / simpan
+        D->>DB: INSERT peminjam / peminjaman
+        DB-->>D: OK
+        D-->>RP: void
+        RP-->>S: void
+        S-->>C: PeminjamanResponse (DIAJUKAN)
+        C-->>K: 201 + PeminjamanResponse
+    end
+    deactivate S
+    deactivate C

@@ -176,3 +176,87 @@ classDiagram
     KatalogAset "1" o-- "*" Aset : daftar
     JadwalPeminjaman "1" o-- "*" Peminjaman : daftar
     LayananDenda "1" o-- "1" AturanDenda : aturan
+
+    namespace id_ac_upb_asetpinjam_dao_minggu14 {
+        class JdbcAsetDAO {
+            +simpan(Aset aset) void
+            +cariByKode(String kode) Optional~Aset~
+            +semua() List~Aset~
+            +perbarui(Aset aset) void
+            +hapus(String kode) bool
+        }
+        class JdbcPeminjamanDAO {
+            +simpan(Peminjaman peminjaman) void
+            +cariById(String id) Optional~Peminjaman~
+            +perbaruiStatus(String id, StatusPeminjaman status) bool
+            +semua() List~Peminjaman~
+            +aktifUntukAset(String kodeAset) List~Peminjaman~
+            +hitungLaptopAktif(String peminjamId) long
+            +peminjamAda(String peminjamId) bool
+            +simpanPeminjamJikaBaru(String id, String nama) void
+        }
+    }
+
+    namespace id_ac_upb_asetpinjam_api {
+        class AsetRepository {
+            <<interface>>
+            +simpan(Aset aset) void
+            +cariByKode(String kode) Optional~Aset~
+            +semua() List~Aset~
+            +hapus(String kode) bool
+        }
+        class AsetRepositoryWriter {
+            <<interface>>
+            +perbarui(Aset aset) void
+        }
+        class JdbcAsetRepository {
+            +perbarui(Aset aset) void
+        }
+        class AsetService {
+            +buat(AsetRequest permintaan) AsetResponse
+            +semua() List~AsetResponse~
+            +cari(String kata, JenisAset jenis) List~AsetResponse~
+            +cari(String kode) AsetResponse
+            +semuaHalaman(int halaman, int ukuran) Halaman~AsetResponse~
+            +ubah(String kode, AsetRequest permintaan) AsetResponse
+            +hapus(String kode) void
+        }
+        class AsetController
+        class JdbcPeminjamanRepository
+        class InMemoryPeminjamanStore
+        class PeminjamanService {
+            +ajukan(PeminjamanAjukanRequest req) PeminjamanResponse
+            +setujui(String id) PeminjamanResponse
+            +tolak(String id) PeminjamanResponse
+            +batalkan(String id) PeminjamanResponse
+            +pinjam(String id) PeminjamanResponse
+            +kembalikan(String id) PeminjamanResponse
+            +cari(String id) PeminjamanResponse
+            +semua() List~Peminjaman~
+        }
+        class PeminjamanController
+        class LaporanController {
+            +asetPerJenis() Map
+            +peminjamanPerPeriode(LocalDateTime mulai, LocalDateTime selesai) LaporanPeriodeResponse
+        }
+        class DataConfig
+        class GlobalExceptionHandler
+    }
+
+    AsetRepository <|.. JdbcAsetRepository : implements
+    AsetRepositoryWriter <|.. JdbcAsetRepository : implements
+    JdbcAsetRepository --> JdbcAsetDAO
+    AsetService --> AsetRepository
+    AsetService --> AsetRepositoryWriter
+    AsetController --> AsetService
+    JdbcPeminjamanRepository --> JdbcPeminjamanDAO
+    JdbcPeminjamanRepository --> InMemoryPeminjamanStore
+    PeminjamanService --> JdbcPeminjamanRepository
+    PeminjamanService --> AsetRepositoryWriter
+    PeminjamanService --> JadwalPeminjaman
+    PeminjamanService --> LayananDenda
+    PeminjamanController --> PeminjamanService
+    LaporanController --> AsetRepository
+    LaporanController --> PeminjamanService
+    DataConfig ..> JdbcAsetDAO
+    DataConfig ..> JdbcPeminjamanDAO

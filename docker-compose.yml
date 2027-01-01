@@ -1,5 +1,6 @@
-# Database lokal untuk minggu 11 dan seterusnya.
-# Jalankan: docker compose up   (opsional: salin .env.example menjadi .env untuk override)
+# Database + API Aset-Pinjam (minggu 14).
+# Jalankan dari nol hanya dengan: docker compose up --build
+# Opsional: salin .env.example menjadi .env untuk mengubah port/kredensial.
 services:
   db:
     image: postgres:16
@@ -23,6 +24,7 @@ services:
       context: .
       dockerfile: api/Dockerfile
     environment:
+      SPRING_PROFILES_ACTIVE: jdbc
       DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-asetpinjam}
       DB_USER: ${DB_USER:-asetpinjam}
       DB_PASSWORD: ${DB_PASSWORD:-asetpinjam}

@@ -105,8 +105,8 @@ Dengan pemisahan ini, perubahan pada aturan pencarian aset tidak akan memengaruh
          }
      }
      ```
-2. **Abstraksi Akses Data (DAO)**:
-   - Komponen logika bisnis dan pengendali API bergantung pada antarmuka `AsetDAO` dan `PeminjamanDAO`, bukan langsung pada implementasi JDBC (`JdbcAsetDAO`, `JdbcPeminjamanDAO`). Hal ini memisahkan aturan bisnis inti dari mekanisme persistensi database fisik.
+2. **Abstraksi Akses Data (Repository & DAO)**:
+   - `AsetService` bergantung pada antarmuka `AsetRepository` dan `AsetRepositoryWriter`, sedangkan `PeminjamanService` bergantung pada repository API; keduanya tidak pernah membuat koneksi JDBC atau menulis SQL. Lapisan repository (`JdbcAsetRepository`, `JdbcPeminjamanRepository`) meneruskan akses data ke antarmuka `AsetDAO` dan `PeminjamanDAO` dari modul core, bukan langsung ke `JdbcAsetDAO`/`JdbcPeminjamanDAO`. Controller hanya bergantung pada service. Pemisahan ini menjaga aturan bisnis inti tetap terlepas dari mekanisme persistensi, dan memungkinkan cadangan in-memory dipakai saat `DB_URL` tidak diatur.
 
 ---
 

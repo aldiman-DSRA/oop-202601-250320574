@@ -50,15 +50,15 @@ Salin setiap pertanyaan ambigu (nomor 1 sampai 7) ke sini dan jawab. Contoh:
 - Pertanyaan: Apa yang terjadi pada pengajuan yang sudah disetujui bila aset dinyatakan rusak sebelum serah terima?
 - Keputusan: Pengajuan yang sudah `DISETUJUI` **harus dibatalkan** (transisi `DISETUJUI -> DIBATALKAN`) sebelum/dan tidak boleh dipinjamkan. Jika aset sudah ditandai rusak (`kondisi = RUSAK_BERAT` atau status tidak tersedia), pengajuan baru ditolak oleh pemeriksaan `bisaDipinjam()`.
 - Alasan: Aturan pasti menyatakan aset boleh dipinjam hanya jika status TERSEDIA dan kondisi bukan RUSAK_BERAT. Untuk peminjaman yang telanjur disetujui, pembatalan adalah transisi sah menurut state machine dan mencegah serah terima aset bermasalah.
-- Dampak ke kode: `Peminjaman.ubahStatus(...)` mengizinkan `DISETUJUI -> DIBATALKAN`. `PeminjamanService.ajukan(...)` menolak aset yang `!aset.bisaDipinjam()`. (Pembatalan endpoint tidak ditambah; keputusan dicatat dan dibuktikan lewat model/service rule.)
-- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.AsumsiPeminjamanTest.pengajuanDisetujuiDapatDibatalkanSaatAsetRusak`, `asetRusakBeratTidakBisaDiajukan`
+- Dampak ke kode: `Peminjaman.ubahStatus(...)` mengizinkan `DISETUJUI -> DIBATALKAN`. `PeminjamanService.ajukan(...)` menolak aset yang `!aset.bisaDipinjam()`. Endpoint `POST /api/peminjaman/{id}/batalkan` memanggil `PeminjamanService.batalkan(...)` dan membebaskan jadwal (A-07).
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.AsumsiPeminjamanTest.pengajuanDisetujuiDapatDibatalkanSaatAsetRusak`, `asetRusakBeratTidakBisaDiajukan`, dan `api/.../Minggu14IntegrasiApiTest.transisiStatusTidakSahDanIdTidakDitemukanMengembalikanKesalahanApi`
 
 ## A-06: pembatalan mendadak dan DIAJUKAN langsung DIBATALKAN
 - Pertanyaan: Apakah pembatalan mendadak (kurang dari 1 jam sebelum mulai) dikenai sanksi? Bolehkah DIAJUKAN langsung DIBATALKAN?
 - Keputusan: Sistem **tidak mengenakan sanksi otomatis** untuk pembatalan mendadak. Selain itu, `DIAJUKAN` **tidak bisa langsung** menjadi `DIBATALKAN` karena transisi sah dari `DIAJUKAN` hanya ke `DISETUJUI` atau `DITOLAK`; pembatalan hanya sah setelah `DISETUJUI`.
 - Alasan: Aturan pasti state machine sudah eksplisit dan tidak memuat transisi `DIAJUKAN -> DIBATALKAN`. Menambah sanksi otomatis butuh kebijakan kampus dan data tambahan; untuk menjaga konsistensi, sistem hanya menegakkan state machine yang ada.
 - Dampak ke kode: `Peminjaman.ubahStatus(...)` (state machine) menolak `DIAJUKAN -> DIBATALKAN` dengan `StatusTidakSahException`. Tidak ada perhitungan sanksi pembatalan di service.
-- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.AsumsiPeminjamanTest.diajukanTidakBisaLangsungDibatalkan`, `disetujuiBisaDibatalkanMeskiMendadakTanpaSanksiOtomatis`
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.AsumsiPeminjamanTest.diajukanTidakBisaLangsungDibatalkan`, `disetujuiBisaDibatalkanMeskiMendadakTanpaSanksiOtomatis`, dan `api/.../Minggu14IntegrasiApiTest.transisiStatusTidakSahDanIdTidakDitemukanMengembalikanKesalahanApi`
 
 ## A-07: status DIAJUKAN pada kuota dan status akhir pada jadwal
 - Pertanyaan: Apakah peminjaman berstatus DITOLAK atau DIBATALKAN masih menempati jadwal? Apakah DIAJUKAN dihitung dalam kuota laptop?
@@ -84,14 +84,14 @@ Tambahkan di sini keputusan lain yang Anda ambil: rumus denda progresif, perubah
   3. Nilai denda monoton naik (tidak pernah turun saat hari bertambah).
   4. Pada hari ke-30 nilainya dipastikan lebih mahal daripada DendaFlat.
 - Dampak ke kode: Kelas `id.ac.upb.asetpinjam.denda.DendaProgresif` pada method `hitung(Aset aset, int hariTerlambat)`.
-- Tes yang membuktikan: `id.ac.upb.asetpinjam.Minggu05AbstraksiTest.dendaProgresifMemenuhiSyaratMinimal`
+- Tes yang membuktikan: `id.ac.upb.asetpinjam.mahasiswa.DendaProgresifTierTest.tigaTierSesuaiRumusDanMonotonNaik` (dan `Minggu05AbstraksiTest.dendaProgresifMemenuhiSyaratMinimal`).
 
 ## A-09: Integrasi API peminjaman, batas durasi, dan penyimpanan
 - Pertanyaan: Bagaimana bentuk endpoint peminjaman, batas durasi (FR-3), dan cara integrasi DAO/JDBC di API tanpa melanggar kontrak?
-- Keputusan: Endpoint peminjaman ditambahkan di `/api/peminjaman` dengan operasi `POST /api/peminjaman` (ajukan), `GET /api/peminjaman/{id}` (lihat), `POST /api/peminjaman/{id}/setujui`, `POST /api/peminjaman/{id}/pinjam`, `POST /api/peminjaman/{id}/kembalikan`. Batas durasi ruang (FR-3) ditegakkan saat ajukan: durasi ruang tidak boleh melebihi `Varian.aktif().batasDurasiRuang` jam. Repository API JDBC (`JdbcAsetRepository`) membungkus `AsetDAO` core; service peminjaman memakai `PeminjamanDAO`/repository JDBC + `JadwalPeminjaman` + `AturanDenda`.
-- Alasan: Path berbasis resource sederhana dan konsisten dengan gaya `/api/aset`. POST untuk transisi aksi memudahkan karena transisi bukan sekadar update field bebas. Ini menjaga controller tetap tipis.
-- Dampak ke kode: Paket `id.ac.upb.asetpinjam.api.peminjaman.*`, `DataConfig`, `JdbcAsetRepository`, `GlobalExceptionHandler`, `docker-compose.yml`, `api/Dockerfile`.
-- Tes yang membuktikan: Tes API existing tetap hijau (`Minggu12AsetApiTest`, `Minggu13LanjutanApiTest`) dan verifikasi manual endpoint peminjaman saat `docker compose up`.
+- Keputusan: Endpoint peminjaman di `/api/peminjaman`: `POST /api/peminjaman` (ajukan), `GET /api/peminjaman/{id}` (lihat), `POST /api/peminjaman/{id}/setujui`, `POST /api/peminjaman/{id}/tolak`, `POST /api/peminjaman/{id}/batalkan`, `POST /api/peminjaman/{id}/pinjam`, `POST /api/peminjaman/{id}/kembalikan`. Batas durasi ruang (FR-3) ditegakkan saat ajukan: durasi ruang tidak boleh melebihi `Varian.aktif().batasDurasiJam` jam. Repository API JDBC (`JdbcAsetRepository`, `JdbcPeminjamanRepository`) membungkus `AsetDAO` dan `JdbcPeminjamanDAO` dari core; **seluruh SQL hanya ada di paket `core/.../dao`**. `PeminjamanService` memakai `JadwalPeminjaman`, `AturanDenda` lewat `LayananDenda`, dan `AsetRepositoryWriter` (implementasi `JdbcAsetRepository`) untuk menyinkronkan status aset. Bila `DB_URL` tidak diatur, repository memakai cadangan memori agar suite tanpa PostgreSQL tetap hijau.
+- Alasan: Path berbasis resource sederhana dan konsisten dengan gaya `/api/aset`. POST untuk transisi aksi memudahkan karena transisi bukan sekadar update field bebas. Memusatkan SQL di DAO core menjaga lapisan `controller -> service -> repository/DAO` dan mencegah duplikasi query bisnis.
+- Dampak ke kode: Paket `id.ac.upb.asetpinjam.api.peminjaman.*`, `AsetRepositoryWriter`, `JdbcPeminjamanDAO` (core), `DataConfig`, `GlobalExceptionHandler`, `docker-compose.yml`, `api/Dockerfile`.
+- Tes yang membuktikan: `api/src/test/java/id/ac/upb/asetpinjam/api/Minggu14IntegrasiApiTest` (8 tes: alur lengkap, denda keterlambatan, bentrok & batas durasi ruang, kuota saat persetujuan, state machine & 404, FR-1 ubah/cari, FR-7 laporan periode, dan pemeriksaan tanpa SQL di controller/service) serta `core/src/test/java/id/ac/upb/asetpinjam/mahasiswa/JdbcPeminjamanDAOTest`.
 
 ## A-10: validasi atribut yang bergantung pada jenis di AsetRequest
 - Pertanyaan: Anotasi validasi Jakarta mana yang dipakai untuk atribut yang bergantung pada jenis (`kapasitas`, `spesifikasi`, `nomorInventaris`, `laboratorium`, `tingkatRisiko`)?

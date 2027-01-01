@@ -3,7 +3,6 @@ package id.ac.upb.asetpinjam.api.config;
 import id.ac.upb.asetpinjam.dao.AsetDAO;
 import id.ac.upb.asetpinjam.dao.JdbcAsetDAO;
 import id.ac.upb.asetpinjam.dao.JdbcPeminjamanDAO;
-import id.ac.upb.asetpinjam.dao.PeminjamanDAO;
 import id.ac.upb.asetpinjam.denda.DendaFlat;
 import id.ac.upb.asetpinjam.exception.DataAksesException;
 import id.ac.upb.asetpinjam.kontrak.AturanDenda;
@@ -59,7 +58,7 @@ public class DataConfig {
     }
 
     @Bean
-    public PeminjamanDAO peminjamanDAO(Supplier<Connection> koneksiSupplier, AsetDAO asetDAO) {
+    public JdbcPeminjamanDAO peminjamanDAO(Supplier<Connection> koneksiSupplier, AsetDAO asetDAO) {
         return new JdbcPeminjamanDAO(koneksiSupplier, asetDAO);
     }
 

@@ -1,6 +1,5 @@
 package id.ac.upb.asetpinjam.api.peminjaman;
 
-import id.ac.upb.asetpinjam.model.StatusPeminjaman;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +33,16 @@ public class PeminjamanController {
     @PostMapping("/{id}/setujui")
     public PeminjamanResponse setujui(@PathVariable String id) {
         return service.setujui(id);
+    }
+
+    @PostMapping("/{id}/tolak")
+    public PeminjamanResponse tolak(@PathVariable String id) {
+        return service.tolak(id);
+    }
+
+    @PostMapping("/{id}/batalkan")
+    public PeminjamanResponse batalkan(@PathVariable String id) {
+        return service.batalkan(id);
     }
 
     @PostMapping("/{id}/pinjam")

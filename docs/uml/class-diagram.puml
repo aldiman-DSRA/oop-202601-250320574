@@ -167,8 +167,8 @@ package "id.ac.upb.asetpinjam.denda" {
 
 package "id.ac.upb.asetpinjam.config" {
     class Varian {
-        + dendaPerHari : long
-        + batasDurasiRuang : int
+        + dendaPerHari : int
+        + batasDurasiJam : int
         + kuotaLaptop : int
         + {static} aktif() : Varian
     }
@@ -195,6 +195,33 @@ package "id.ac.upb.asetpinjam.dao" {
         + simpan(peminjaman : Peminjaman) : void
         + cariById(id : String) : Optional<Peminjaman>
         + perbaruiStatus(id : String, status : StatusPeminjaman) : boolean
+    }
+
+    class Koneksi {
+        + {static} baru() : Connection
+    }
+
+    class JdbcAsetDAO {
+        + JdbcAsetDAO(sumberKoneksi : Supplier&lt;Connection&gt;)
+        + simpan(aset : Aset) : void
+        + cariByKode(kode : String) : Optional&lt;Aset&gt;
+        + semua() : List&lt;Aset&gt;
+        + perbarui(aset : Aset) : void
+        + hapus(kode : String) : boolean
+    }
+
+    class JdbcPeminjamanDAO {
+        - sumberKoneksi : Supplier&lt;Connection&gt;
+        - asetDao : AsetDAO
+        + JdbcPeminjamanDAO(sumberKoneksi : Supplier&lt;Connection&gt;, asetDao : AsetDAO)
+        + simpan(peminjaman : Peminjaman) : void
+        + cariById(id : String) : Optional&lt;Peminjaman&gt;
+        + perbaruiStatus(id : String, status : StatusPeminjaman) : boolean
+        + semua() : List&lt;Peminjaman&gt;
+        + aktifUntukAset(kodeAset : String) : List&lt;Peminjaman&gt;
+        + hitungLaptopAktif(peminjamId : String) : long
+        + peminjamAda(peminjamId : String) : boolean
+        + simpanPeminjamJikaBaru(id : String, nama : String) : void
     }
 }
 
@@ -228,33 +255,157 @@ LayananDenda "1" o-- "1" AturanDenda : aturan
 ' Ketergantungan (Dependency)
 AturanDenda ..> Aset : uses
 Aset ..> Varian : dendaPerHari
+JdbcAsetDAO ..> Koneksi : Connection
+JdbcPeminjamanDAO ..> Koneksi : Connection
 
+' Realisasi DAO (satu-satunya tempat SQL)
+AsetDAO <|.. JdbcAsetDAO : implements
+PeminjamanDAO <|.. JdbcPeminjamanDAO : implements
+
+package "id.ac.upb.asetpinjam.api.common" {
+    class Halaman&lt;T&gt; {
+        + isi : List&lt;T&gt;
+        + halaman : int
+        + ukuran : int
+        + total : long
+        + totalHalaman : int
+    }
+    class KesalahanApi {
+        + status : int
+        + pesan : String
+        + kesalahan : Map&lt;String, String&gt;
+    }
+}
+
+package "id.ac.upb.asetpinjam.api.error" {
+    class GlobalExceptionHandler {
+        + argumenTidakValid(e : MethodArgumentNotValidException) : ResponseEntity&lt;KesalahanApi&gt;
+        + argumenTidakValid(e : IllegalArgumentException) : ResponseEntity&lt;KesalahanApi&gt;
+        + jsonTidakTerbaca(e : HttpMessageNotReadableException) : ResponseEntity&lt;KesalahanApi&gt;
+        + tidakDitemukan(e : NoResourceFoundException) : ResponseEntity&lt;KesalahanApi&gt;
+        + tangani(e : Exception) : ResponseEntity&lt;KesalahanApi&gt;
+    }
+}
 
 package "id.ac.upb.asetpinjam.api.aset" {
-    interface AsetRepository
-    class JdbcAsetRepository
-    class AsetService
-    class AsetController
+    interface AsetRepository {
+        + simpan(aset : Aset) : void
+        + cariByKode(kode : String) : Optional&lt;Aset&gt;
+        + semua() : List&lt;Aset&gt;
+        + hapus(kode : String) : boolean
+    }
+    interface AsetRepositoryWriter {
+        + perbarui(aset : Aset) : void
+    }
+    class InMemoryAsetRepository
+    class JdbcAsetRepository {
+        - dbTersedia : boolean
+        + simpan(aset : Aset) : void
+        + cariByKode(kode : String) : Optional&lt;Aset&gt;
+        + semua() : List&lt;Aset&gt;
+        + hapus(kode : String) : boolean
+        + perbarui(aset : Aset) : void
+    }
+    class AsetRequest
+    class AsetResponse
+    class AsetService {
+        + buat(permintaan : AsetRequest) : AsetResponse
+        + semua() : List&lt;AsetResponse&gt;
+        + cari(kata : String, jenis : JenisAset) : List&lt;AsetResponse&gt;
+        + cari(kode : String) : AsetResponse
+        + semuaHalaman(halaman : int, ukuran : int) : Halaman&lt;AsetResponse&gt;
+        + ubah(kode : String, permintaan : AsetRequest) : AsetResponse
+        + hapus(kode : String) : void
+    }
+    class AsetController {
+        + buat(permintaan : AsetRequest) : ResponseEntity&lt;AsetResponse&gt;
+        + semua(kata : String, jenis : JenisAset) : List&lt;AsetResponse&gt;
+        + halaman(halaman : int, ukuran : int) : Halaman&lt;AsetResponse&gt;
+        + cari(kode : String) : AsetResponse
+        + ubah(kode : String, permintaan : AsetRequest) : AsetResponse
+        + hapus(kode : String) : ResponseEntity&lt;Void&gt;
+    }
 }
 
 package "id.ac.upb.asetpinjam.api.peminjaman" {
-    class JdbcPeminjamanRepository
-    class PeminjamanService
-    class PeminjamanController
+    class InMemoryPeminjamanStore
+    class JdbcPeminjamanRepository {
+        + simpan(peminjaman : Peminjaman) : void
+        + cariById(id : String) : Optional&lt;Peminjaman&gt;
+        + perbaruiStatus(id : String, status : StatusPeminjaman) : boolean
+        + semua() : List&lt;Peminjaman&gt;
+        + aktifUntukAset(kodeAset : String) : List&lt;Peminjaman&gt;
+        + hitungLaptopAktif(peminjamId : String) : long
+        + peminjamAda(peminjamId : String) : boolean
+        + simpanPeminjamJikaBaru(id : String, nama : String) : void
+    }
+    class PeminjamanAjukanRequest
+    class PeminjamanResponse
+    class PeminjamanService {
+        + ajukan(req : PeminjamanAjukanRequest) : PeminjamanResponse
+        + setujui(id : String) : PeminjamanResponse
+        + tolak(id : String) : PeminjamanResponse
+        + batalkan(id : String) : PeminjamanResponse
+        + pinjam(id : String) : PeminjamanResponse
+        + kembalikan(id : String) : PeminjamanResponse
+        + cari(id : String) : PeminjamanResponse
+        + semua() : List&lt;Peminjaman&gt;
+    }
+    class PeminjamanController {
+        + ajukan(req : PeminjamanAjukanRequest) : ResponseEntity&lt;PeminjamanResponse&gt;
+        + setujui(id : String) : PeminjamanResponse
+        + tolak(id : String) : PeminjamanResponse
+        + batalkan(id : String) : PeminjamanResponse
+        + pinjam(id : String) : PeminjamanResponse
+        + kembalikan(id : String) : PeminjamanResponse
+        + cari(id : String) : PeminjamanResponse
+    }
+}
+
+package "id.ac.upb.asetpinjam.api.laporan" {
+    class LaporanPeriodeResponse
+    class LaporanController {
+        + asetPerJenis() : Map&lt;String, Long&gt;
+        + peminjamanPerPeriode(mulai : LocalDateTime, selesai : LocalDateTime) : LaporanPeriodeResponse
+    }
 }
 
 package "id.ac.upb.asetpinjam.api.config" {
-    class DataConfig
+    class DataConfig {
+        + asetDAO() : AsetDAO
+        + peminjamanDAO(koneksiSupplier : Supplier&lt;Connection&gt;, asetDAO : AsetDAO) : JdbcPeminjamanDAO
+        + aturanDenda() : AturanDenda
+    }
+    class DatabaseReset {
+        +_reset() : void
+    }
 }
 
-JdbcAsetRepository ..|> AsetRepository
-JdbcAsetRepository --> AsetDAO
+' Lapisan API: controller -> service -> repository -> DAO
+AsetRepository <|.. JdbcAsetRepository : implements
+AsetRepository <|.. InMemoryAsetRepository : cadangan
+AsetRepositoryWriter <|.. JdbcAsetRepository : implements
+JdbcAsetRepository --> AsetDAO : dbTersedia
+JdbcAsetRepository --> InMemoryAsetRepository : cadangan
 AsetService --> AsetRepository
+AsetService --> AsetRepositoryWriter
 AsetController --> AsetService
+
+JdbcPeminjamanRepository --> JdbcPeminjamanDAO : dbTersedia
+JdbcPeminjamanRepository --> InMemoryPeminjamanStore : cadangan
 PeminjamanService --> JdbcPeminjamanRepository
 PeminjamanService --> AsetRepository
-PeminjamanService --> AsetDAO
+PeminjamanService --> AsetRepositoryWriter
+PeminjamanService --> JadwalPeminjaman
+PeminjamanService --> LayananDenda
 PeminjamanService --> AturanDenda
 PeminjamanController --> PeminjamanService
-JdbcPeminjamanRepository --> PeminjamanDAO
+
+LaporanController --> AsetRepository
+LaporanController --> PeminjamanService
+GlobalExceptionHandler ..> KesalahanApi : mengembalikan
+DataConfig ..> JdbcAsetDAO : membuat
+DataConfig ..> JdbcPeminjamanDAO : membuat
+DataConfig ..> AturanDenda : memilih
+DatabaseReset ..> Koneksi : membersihkan tabel
 @enduml

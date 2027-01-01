@@ -1,93 +1,75 @@
 package id.ac.upb.asetpinjam.api.peminjaman;
 
-import id.ac.upb.asetpinjam.dao.PeminjamanDAO;
+import id.ac.upb.asetpinjam.api.config.DataConfig;
+import id.ac.upb.asetpinjam.dao.JdbcPeminjamanDAO;
 import id.ac.upb.asetpinjam.model.Peminjaman;
 import id.ac.upb.asetpinjam.model.StatusPeminjaman;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Timestamp;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
-import id.ac.upb.asetpinjam.exception.DataAksesException;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Repository;
 
+/**
+ * Minggu 14: repository peminjaman pada lapisan api yang meneruskan seluruh akses data
+ * ke {@link JdbcPeminjamanDAO} di modul core (satu-satunya tempat SQL).
+ *
+ * <p>Bila DB_URL tidak diatur, memakai cadangan {@link InMemoryPeminjamanStore} agar
+ * endpoint peminjaman tetap dapat diuji tanpa PostgreSQL.
+ */
 @Repository
 public class JdbcPeminjamanRepository {
 
-    private final PeminjamanDAO peminjamanDao;
-    private final Supplier<Connection> koneksiSupplier;
+    private final JdbcPeminjamanDAO peminjamanDao;
+    private final InMemoryPeminjamanStore cadanganMemori;
+    private final boolean dbTersedia;
 
-    public JdbcPeminjamanRepository(PeminjamanDAO peminjamanDao, Supplier<Connection> koneksiSupplier) {
+    public JdbcPeminjamanRepository(JdbcPeminjamanDAO peminjamanDao, Environment env) {
         this.peminjamanDao = peminjamanDao;
-        this.koneksiSupplier = koneksiSupplier;
+        this.dbTersedia = DataConfig.dbTersedia(env);
+        this.cadanganMemori = new InMemoryPeminjamanStore();
     }
 
     public void simpan(Peminjaman peminjaman) {
-        peminjamanDao.simpan(peminjaman);
+        if (dbTersedia) {
+            peminjamanDao.simpan(peminjaman);
+        } else {
+            cadanganMemori.simpan(peminjaman);
+        }
     }
 
     public Optional<Peminjaman> cariById(String id) {
-        return peminjamanDao.cariById(id);
+        return dbTersedia ? peminjamanDao.cariById(id) : cadanganMemori.cariById(id);
     }
 
     public boolean perbaruiStatus(String id, StatusPeminjaman status) {
-        return peminjamanDao.perbaruiStatus(id, status);
+        return dbTersedia ? peminjamanDao.perbaruiStatus(id, status)
+                : cadanganMemori.perbaruiStatus(id, status);
+    }
+
+    public List<Peminjaman> semua() {
+        return dbTersedia ? peminjamanDao.semua() : cadanganMemori.semua();
     }
 
     public List<Peminjaman> aktifUntukAset(String kodeAset) {
-        String sql = "SELECT id FROM peminjaman WHERE aset_kode = ? AND status IN ('DIAJUKAN','DISETUJUI','DIPINJAM','TERLAMBAT')";
-        try (Connection c = koneksiSupplier.get(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, kodeAset);
-            try (ResultSet rs = ps.executeQuery()) {
-                List<Peminjaman> hasil = new ArrayList<>();
-                while (rs.next()) {
-                    peminjamanDao.cariById(rs.getString("id")).ifPresent(hasil::add);
-                }
-                return hasil;
-            }
-        } catch (SQLException e) {
-            throw new DataAksesException("Gagal mengambil peminjaman aktif untuk aset " + kodeAset, e);
-        }
+        return dbTersedia ? peminjamanDao.aktifUntukAset(kodeAset)
+                : cadanganMemori.aktifUntukAset(kodeAset);
     }
 
     public long hitungLaptopAktif(String peminjamId) {
-        String sql = "SELECT COUNT(*) FROM peminjaman p JOIN aset a ON a.kode = p.aset_kode "
-                + "WHERE p.peminjam_id = ? AND a.jenis = 'LAPTOP' AND p.status IN ('DISETUJUI','DIPINJAM')";
-        try (Connection c = koneksiSupplier.get(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, peminjamId);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                return rs.getLong(1);
-            }
-        } catch (SQLException e) {
-            throw new DataAksesException("Gagal menghitung kuota laptop peminjam " + peminjamId, e);
-        }
+        return dbTersedia ? peminjamanDao.hitungLaptopAktif(peminjamId)
+                : cadanganMemori.hitungLaptopAktif(peminjamId);
     }
 
     public boolean peminjamAda(String peminjamId) {
-        String sql = "SELECT 1 FROM peminjam WHERE id = ?";
-        try (Connection c = koneksiSupplier.get(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, peminjamId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
-            }
-        } catch (SQLException e) {
-            throw new DataAksesException("Gagal memeriksa peminjam " + peminjamId, e);
-        }
+        return dbTersedia ? peminjamanDao.peminjamAda(peminjamId)
+                : cadanganMemori.peminjamAda(peminjamId);
     }
 
     public void simpanPeminjamJikaBaru(String id, String nama) {
-        String sql = "INSERT INTO peminjam (id, nama) VALUES (?, ?) ON CONFLICT (id) DO NOTHING";
-        try (Connection c = koneksiSupplier.get(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, id);
-            ps.setString(2, nama);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new DataAksesException("Gagal menyimpan peminjam " + id, e);
+        if (dbTersedia) {
+            peminjamanDao.simpanPeminjamJikaBaru(id, nama);
+        } else {
+            cadanganMemori.simpanPeminjamJikaBaru(id, nama);
         }
     }
 }

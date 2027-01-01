@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 @Primary
-public class JdbcAsetRepository implements AsetRepository {
+public class JdbcAsetRepository implements AsetRepository, AsetRepositoryWriter {
 
     private final AsetDAO asetDao;
     private final AsetRepository cadanganMemori;
@@ -53,5 +53,15 @@ public class JdbcAsetRepository implements AsetRepository {
     @Override
     public boolean hapus(String kode) {
         return dbTersedia ? asetDao.hapus(kode) : cadanganMemori.hapus(kode);
+    }
+
+    @Override
+    public void perbarui(Aset aset) {
+        if (dbTersedia) {
+            asetDao.perbarui(aset);
+        } else {
+            cadanganMemori.hapus(aset.getKode());
+            cadanganMemori.simpan(aset);
+        }
     }
 }
